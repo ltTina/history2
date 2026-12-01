@@ -83,7 +83,7 @@ body:has(#era-banner.photo-background){background:#f5f1e7}
 }
 </style>
 <style>
-#btn-friends,#friend-status,#friends-modal,#btn-coach,#btn-ai{display:none!important}
+#btn-friends,#friend-status,#friends-modal,#btn-ai{display:none!important}
 #history-welcome{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(480px,calc(100% - 32px));padding:36px 26px 28px;border:1px solid #b6986b;border-radius:16px;background:#fff9ea;color:#3f3223;text-align:center;box-shadow:0 18px 65px #2f231c55}
 #history-welcome::backdrop{background:#29231980}
 #history-welcome h2{font-size:16px;color:#765a37;margin:4px 0 18px}
@@ -153,7 +153,7 @@ body:has(#era-banner.photo-background){background:#f5f1e7}
   <div class="stat-line">正确率：<span id="stat-rate">0%</span></div>
   <div class="stat-line">生疏本题目：<span id="stat-sc">0</span></div>
   <div class="stat-line">错题本题目：<span id="stat-cuo">0</span></div>
-  <p id="legacy-note"></p><div id="weaknesses"></div><div id="recommendations"></div><h3>专属复习教练</h3><p>分享版提供本机学习统计，AI 专属练习需连接后端。</p><button id="btn-coach">分析错因并生成专属练习</button><p id="coach-status" role="status"></p><div id="coach-result"></div><button id="btn-ai">让AI分析如何改进</button><div id="ai-report" role="status"></div><div class="backup-tools"><button id="backup">备份进度</button><button id="restore">导入进度</button><input id="restore-file" type="file" accept=".json" hidden></div><button class="stat-close" id="statClose">关闭</button>
+  <p id="legacy-note"></p><div id="weaknesses"></div><div id="recommendations"></div><h3>专属复习教练</h3><p>做错题后即可生成专属练习，无需导入进度。点击生成时，仅将本次分析所需的题号和选项发给 AI 服务。</p><button id="btn-coach">分析错因并生成专属练习</button><p id="coach-status" role="status"></p><div id="coach-result"></div><button id="btn-ai">让AI分析如何改进</button><div id="ai-report" role="status"></div><div class="backup-tools"><button id="backup">备份进度</button><button id="restore">导入进度</button><input id="restore-file" type="file" accept=".json" hidden></div><button class="stat-close" id="statClose">关闭</button>
   <button id="btn-clear">清空全部记录</button>
 </div>
 
@@ -28895,7 +28895,7 @@ window.addEventListener('online',()=>void rankFlush());if(location.protocol!=='f
 let coachPack=null,coachBusy=false;try{coachPack=JSON.parse(localStorage.getItem('historyCoach_v1')||'null');}catch{}
 const coachSave=()=>localStorage.setItem('historyCoach_v1',JSON.stringify(coachPack));
 function coachReport(){if(!coachPack)return;$('coach-result').innerHTML='<div class="coach-overview">'+esc(coachPack.overview)+'</div><div class="focus-grid">'+coachPack.focus.map((f,i)=>'<article class="focus-card"><span>重点 '+(i+1)+'</span><h4>'+esc(f.title)+'</h4><p><b>可能混淆：</b>'+esc(f.confusion)+'</p><p><b>着重复习：</b>'+esc(f.review)+'</p></article>').join('')+'</div><p class="coach-note">根据最近 '+coachPack.sampleSize+' 次作答中的 '+coachPack.evidence+' 条错误记录生成 · '+coachPack.questions.length+' 道针对性新题</p><button id="coach-start">'+(coachPack.practice?'继续专属练习':'开始专属练习')+'</button>'; $('coach-start').onclick=()=>{$('statPopup').classList.remove('show');$('coach-dialog').showModal();if(!coachPack.practice)coachPack.practice={queue:coachPack.questions.map((_,i)=>i),cursor:0,answers:{},pending:null,correct:0,total:0};coachDraw();};}
-$('btn-coach').onclick=async()=>{if(coachBusy)return;const attempts=state.attempts.filter(a=>byId[a.id]).slice(-100).map(a=>({id:a.id,chosen:a.chosen}));if(!attempts.some(a=>a.chosen!==byId[a.id].ans)){$('coach-status').textContent='先做几道题，有错题后再生成针对性练习。';return;}coachBusy=true;$('btn-coach').disabled=true;$('coach-status').textContent='正在分析错因、整理重点，并生成6道针对性新题，可能需要一两分钟……';try{const r=await fetch('/api/coaching',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({attempts}),signal:AbortSignal.timeout(115000)});const x=await r.json();if(!r.ok)throw Error(x.error||'生成未完成。');coachPack=x;coachSave();coachReport();$('coach-status').textContent='已生成，先看重点，再用新题检验。';}catch(e){$('coach-status').textContent=e.name==='TimeoutError'?'生成超时，请稍后重试。原有练习仍可继续。':e.message;}finally{coachBusy=false;$('btn-coach').disabled=false;}};
+$('btn-coach').onclick=async()=>{if(coachBusy)return;const attempts=state.attempts.filter(a=>byId[a.id]).slice(-100).map(a=>({id:a.id,chosen:a.chosen}));if(!attempts.some(a=>a.chosen!==byId[a.id].ans)){$('coach-status').textContent='先做几道题，有错题后再生成针对性练习。';return;}coachBusy=true;$('btn-coach').disabled=true;$('coach-status').textContent='正在分析错因、整理重点，并生成6道针对性新题，可能需要一两分钟……';try{const r=await fetch('https://history-api.1733503180.workers.dev/api/coaching',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({attempts}),signal:AbortSignal.timeout(115000)});const x=await r.json();if(!r.ok)throw Error(x.error||'生成未完成。');coachPack=x;coachSave();coachReport();$('coach-status').textContent='已生成，先看重点，再用新题检验。';}catch(e){$('coach-status').textContent=e.name==='TimeoutError'?'生成超时，请稍后重试。原有练习仍可继续。':e.message;}finally{coachBusy=false;$('btn-coach').disabled=false;}};
 function coachDraw(){const p=coachPack.practice,qs=coachPack.questions;if(p.cursor===p.queue.length){if(!p.pending){p.pending={};p.queue.forEach((i,n)=>{if(p.answers[n]!==qs[i].answer)p.pending[i]=0;});}const remaining=Object.keys(p.pending).map(Number);if(remaining.length){const fillers=qs.map((_,i)=>i).filter(i=>!remaining.includes(i)).slice(0,Math.max(0,3-remaining.length));p.queue.push(...fillers,...remaining);}}
 if(p.cursor>=p.queue.length){$('coach-quiz').innerHTML='<div class="coach-finish">✦<h3>专属练习完成</h3><p>累计作答 '+p.total+' 次，答对 '+p.correct+' 次。本轮错题已连续答对两次。</p><p>明天再独立重做一次，检验是否真正记住。</p><button id="coach-again">重新练习</button></div>';$('coach-again').onclick=()=>{delete coachPack.practice;$('coach-start').click();};coachSave();return;}
 const i=p.queue[p.cursor],q=qs[i],chosen=p.answers[p.cursor];$('coach-quiz').innerHTML='<p class="coach-note">第 '+(p.cursor+1)+' / '+p.queue.length+' 题'+(p.pending?' · 错题巩固':'')+' · 针对 '+esc(q.target||'易混知识')+'</p><h3>'+esc(q.title)+'</h3>'+q.options.map((o,n)=>'<button class="coach-option '+(chosen!==undefined?(n===q.answer?'right':n===chosen?'wrong':''):'')+'" data-coach-option="'+n+'" '+(chosen!==undefined?'disabled':'')+'>'+String.fromCharCode(65+n)+'. '+esc(o.text)+(chosen!==undefined?'<small>'+esc(o.exp)+'</small>':'')+'</button>').join('')+(chosen!==undefined?'<details><summary>对应的原错题</summary><p>'+esc(q.source)+'</p></details>':'')+'<div class="coach-controls"><button id="coach-prev" '+(p.cursor?'':'disabled')+'>上一题</button><button id="coach-next" '+(chosen===undefined?'disabled':'')+'>下一题</button></div>';
@@ -28909,10 +28909,48 @@ eraBanner.innerHTML='<div class="era-copy"><span>不背历史 · 穿越时光的
 const originalRender=render;render=function(){originalRender();paintEra();};paintEra();
 </script><dialog id="history-welcome" aria-labelledby="history-welcome-title">
   <form method="dialog"><button aria-label="关闭名言，开始答题" autofocus>×</button></form>
-  <h2 id="history-welcome-title">今日一句</h2>
+  <h2 id="history-welcome-title">历史名言</h2>
   <blockquote>学而不思则罔，思而不学则殆。</blockquote>
   <p>—— 孔子《论语·为政》</p>
 </dialog>
 <script>
-document.getElementById('history-welcome').showModal();
+(() => {
+  const quotes = [
+    ['学而不思则罔，思而不学则殆。', '孔子《论语·为政》'],
+    ['三人行，必有我师焉。', '孔子《论语·述而》'],
+    ['尽信书，则不如无书。', '孟子《孟子·尽心下》'],
+    ['锲而不舍，金石可镂。', '荀子《荀子·劝学》'],
+    ['合抱之木，生于毫末。', '老子《道德经》第六十四章'],
+    ['路漫漫其修远兮，吾将上下而求索。', '屈原《离骚》'],
+    ['长风破浪会有时，直挂云帆济沧海。', '李白《行路难·其一》'],
+    ['会当凌绝顶，一览众山小。', '杜甫《望岳》'],
+    ['不识庐山真面目，只缘身在此山中。', '苏轼《题西林壁》'],
+    ['问渠那得清如许？为有源头活水来。', '朱熹《观书有感·其一》'],
+    ['纸上得来终觉浅，绝知此事要躬行。', '陆游《冬夜读书示子聿》'],
+    ['等闲识得东风面，万紫千红总是春。', '朱熹《春日》']
+  ];
+  const dialog = document.getElementById('history-welcome');
+  const key = 'historyWelcomeQuote_v1';
+  let last = -1;
+  function showQuote() {
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved !== null && /^\d+$/.test(saved) && Number(saved) < quotes.length) {
+        last = Number(saved);
+      }
+    } catch {}
+    let next = Math.floor(Math.random() * (last < 0 ? quotes.length : quotes.length - 1));
+    if (last >= 0 && next >= last) next++;
+    const [quote, author] = quotes[next];
+    last = next;
+    try { localStorage.setItem(key, String(next)); } catch {}
+    dialog.querySelector('blockquote').textContent = quote;
+    dialog.querySelector('p').textContent = '—— ' + author;
+    if (!dialog.open) dialog.showModal();
+  }
+  showQuote();
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) showQuote();
+  });
+})();
 </script></body></html>
