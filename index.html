@@ -129,7 +129,7 @@ body:has(#era-banner.photo-background){background:#f5f1e7}
     <div class="empty-tip">选择分类后，点击【开始刷题】</div>
   </div>
   <div class="bottom-btn-row" id="bottomBtnWrap" style="display:none;">
-    <button id="btn-mark-shuxi">熟练</button>
+    
     <button id="btn-mark-shengshu">生疏</button>
     <button id="btn-prev" disabled>上一题</button>
     <button id="btn-next">下一题</button>
@@ -10076,7 +10076,7 @@ function render(){if(!session?.queue.length){currentQ=null;$('cardBox').innerHTM
  $('progress-note').textContent=(sourceMode==='normal'?names[$('sel-group').value]:sourceMode==='hard'?'生疏本':'错题本')+(session.review?' · 错题巩固 · 待巩固 '+Object.keys(session.review.pending).length+' 题（每题答对两次）':'')+' · 第 '+(session.cursor+1)+' / '+session.queue.length+' 题 · 已自动保存'+(chosen?' · 本题已作答':'')+(session.review?.roles[session.cursor]==='buffer'?' · 穿插复习':session.review?.pending[currentQ.id]!==undefined?' · 本题已连续答对 '+session.review.pending[currentQ.id]+'/2 次':'')+migrationNote;
  $('cardBox').innerHTML='<div class="question-title">'+esc(currentQ.title)+'</div>'+currentQ.opts.map(o=>'<button type="button" class="opt '+(chosen?(o.label===currentQ.ans?'right':o.label===chosen?'wrong':'')+' show-exp':'')+'" data-label="'+o.label+'" '+(chosen?'disabled':'')+'>'+o.label+'. '+esc(o.text)+'<span class="opt-exp">'+esc(o.exp)+'</span></button>').join('');
  document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>answer(o.dataset.label));
- $('btn-mark-shuxi').disabled=false;$('btn-mark-shengshu').disabled=false;
+ $('btn-mark-shengshu').disabled=false;
  $('btn-mark-shengshu').textContent=state.hard.includes(currentQ.id)?'移出生疏本':'标记生疏';
 }
 function answer(label){if(!currentQ||session.answers[session.cursor])return;session.answers[session.cursor]=label;const correct=label===currentQ.ans;state.attempts.push({id:currentQ.id,chosen:label,correct,time:Date.now()});if(!correct&&!state.wrong.includes(currentQ.id))state.wrong.push(currentQ.id);
@@ -10094,7 +10094,6 @@ $('btn-shengshu').onclick=()=>load('hard');$('btn-cuotiben').onclick=()=>load('w
 $('btn-prev').onclick=()=>{if(session?.cursor>0){session.cursor--;persist();render();}};
 $('btn-next').onclick=()=>{if(session&&session.cursor<session.queue.length){session.cursor++;persist();render();}};
 function removeHardQuestion(id){
- const wasMarked=state.hard.includes(id);
  state.hard=state.hard.filter(item=>item!==id);
  const saved=state.sessions.hard;
  if(saved?.queue.includes(id)){
@@ -10109,9 +10108,8 @@ function removeHardQuestion(id){
   delete saved.review;
  }
  persist();render();
- $('progress-note').textContent+=($('progress-note').textContent?' · ':'')+(wasMarked?'已移出生疏本':'已标记熟练');
+ $('progress-note').textContent+=($('progress-note').textContent?' · ':'')+'已移出生疏本';
 }
-$('btn-mark-shuxi').onclick=()=>{if(currentQ)removeHardQuestion(currentQ.id);};
 $('btn-mark-shengshu').onclick=()=>{
  if(!currentQ)return;
  if(state.hard.includes(currentQ.id)){removeHardQuestion(currentQ.id);return;}
@@ -10156,13 +10154,43 @@ window.addEventListener('online',()=>void rankFlush());if(location.protocol!=='f
 
 let coachPack=null,coachBusy=false;try{coachPack=JSON.parse(localStorage.getItem('historyCoach_v6')||'null');}catch{}
 const coachSave=()=>localStorage.setItem('historyCoach_v6',JSON.stringify(coachPack));
-function coachReport(){if(!coachPack)return;$('coach-result').innerHTML='<div class="coach-overview">'+esc(coachPack.overview)+'</div><div class="focus-grid">'+coachPack.focus.map((f,i)=>'<article class="focus-card"><span>重点 '+(i+1)+'</span><h4>'+esc(f.title)+'</h4><p><b>可能混淆：</b>'+esc(f.confusion)+'</p><p><b>着重复习：</b>'+esc(f.review)+'</p></article>').join('')+'</div><p class="coach-note">根据最近 '+coachPack.sampleSize+' 次作答中的 '+coachPack.evidence+' 条错误记录生成 · '+coachPack.questions.length+' 道'+(coachPack.mode==='bank'?'题库练习':'针对性新题')+'</p><button id="coach-start">'+(coachPack.practice?'继续专属练习':'开始专属练习')+'</button>'; $('coach-start').onclick=()=>{$('statPopup').classList.remove('show');$('coach-dialog').showModal();if(!coachPack.practice)coachPack.practice={queue:coachPack.questions.map((_,i)=>i),cursor:0,answers:{},pending:null,correct:0,total:0};coachDraw();};}
+function coachReport(){
+ if(!coachPack)return;
+ const {practice,questions}=coachPack;
+ const startLabel=practice?.cursor>=questions.length?'查看练习结果':practice?'继续专属练习':'开始专属练习';
+ $('coach-result').innerHTML='<div class="coach-overview">'+esc(coachPack.overview)+'</div><div class="focus-grid">'+coachPack.focus.map((f,i)=>'<article class="focus-card"><span>重点 '+(i+1)+'</span><h4>'+esc(f.title)+'</h4><p><b>可能混淆：</b>'+esc(f.confusion)+'</p><p><b>着重复习：</b>'+esc(f.review)+'</p></article>').join('')+'</div><p class="coach-note">根据最近 '+coachPack.sampleSize+' 次作答中的 '+coachPack.evidence+' 条错误记录生成 · '+questions.length+' 道'+(coachPack.mode==='bank'?'题库练习':'针对性新题')+'</p><button id="coach-start">'+startLabel+'</button>';
+ $('coach-start').onclick=()=>{
+  $('statPopup').classList.remove('show');
+  $('coach-dialog').showModal();
+  coachPack.practice??={cursor:0,answers:{}};
+  coachDraw();
+ };
+}
 $('btn-coach').onclick=async()=>{if(coachBusy)return;const attempts=state.attempts.filter(a=>byId[a.id]).slice(-100).map(a=>({id:a.id,chosen:a.chosen}));if(!attempts.some(a=>a.chosen!==byId[a.id].ans)){$('coach-status').textContent='先做几道题，有错题后再生成针对性练习。';return;}coachBusy=true;$('btn-coach').disabled=true;$('coach-status').textContent='正在整理重点和匹配题库练习……';try{const r=await fetchHistoryPractice('/api/coaching',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({attempts}),signal:AbortSignal.timeout(115000)});const x=await r.json();if(!r.ok)throw Error(x.error||'生成未完成。');if(x.mode!=='bank'||x.version!=='coaching-v4')throw Error('专属练习后端正在更新，请稍后再试。');coachPack=x;coachSave();coachReport();$('coach-status').textContent=x.local?'已用本机题库组卷，可以开始练习。':'已整理，先看解析，再做巩固练习。';}catch(e){$('coach-status').textContent=e.name==='TimeoutError'?'生成超时，请稍后重试。原有练习仍可继续。':e.message;}finally{coachBusy=false;$('btn-coach').disabled=false;}};
-function coachDraw(){const p=coachPack.practice,qs=coachPack.questions;if(p.cursor===p.queue.length){if(!p.pending){p.pending={};p.queue.forEach((i,n)=>{if(p.answers[n]!==qs[i].answer)p.pending[i]=0;});}const remaining=Object.keys(p.pending).map(Number);if(remaining.length){const fillers=qs.map((_,i)=>i).filter(i=>!remaining.includes(i)).slice(0,Math.max(0,3-remaining.length));p.queue.push(...fillers,...remaining);}}
-if(p.cursor>=p.queue.length){$('coach-quiz').innerHTML='<div class="coach-finish">✦<h3>专属练习完成</h3><p>累计作答 '+p.total+' 次，答对 '+p.correct+' 次。本轮错题已连续答对两次。</p><p>明天再独立重做一次，检验是否真正记住。</p><button id="coach-again">重新练习</button></div>';$('coach-again').onclick=()=>{delete coachPack.practice;$('coach-start').click();};coachSave();return;}
-const i=p.queue[p.cursor],q=qs[i],chosen=p.answers[p.cursor];$('coach-quiz').innerHTML='<p class="coach-note">第 '+(p.cursor+1)+' / '+p.queue.length+' 题'+(p.pending?' · 错题巩固':'')+' · 针对 '+esc(q.target||'易混知识')+'</p><h3>'+esc(q.title)+'</h3>'+q.options.map((o,n)=>'<button class="coach-option '+(chosen!==undefined?(n===q.answer?'right':n===chosen?'wrong':''):'')+'" data-coach-option="'+n+'" '+(chosen!==undefined?'disabled':'')+'>'+String.fromCharCode(65+n)+'. '+esc(o.text)+(chosen!==undefined?'<small>'+esc(o.exp)+'</small>':'')+'</button>').join('')+(chosen!==undefined?'<details><summary>对应的原错题</summary><p>'+esc(q.source)+'</p></details>':'')+'<div class="coach-controls"><button id="coach-prev" '+(p.cursor?'':'disabled')+'>上一题</button><button id="coach-next" '+(chosen===undefined?'disabled':'')+'>下一题</button></div>';
-document.querySelectorAll('[data-coach-option]').forEach(b=>b.onclick=()=>{if(p.answers[p.cursor]!==undefined)return;const a=Number(b.dataset.coachOption);p.answers[p.cursor]=a;p.total++;const correct=a===q.answer;if(correct)p.correct++;if(p.pending){if(!correct)p.pending[i]=0;else if(Object.hasOwn(p.pending,i)){p.pending[i]++;if(p.pending[i]>=2)delete p.pending[i];}}coachSave();coachDraw();});$('coach-prev').onclick=()=>{p.cursor--;coachSave();coachDraw();};$('coach-next').onclick=()=>{p.cursor++;coachSave();coachDraw();};coachSave();}
-$('coach-close').onclick=()=>$('coach-dialog').close();coachReport();
+function coachDraw(){
+ const {practice,questions}=coachPack;
+ const {cursor,answers}=practice;
+ if(cursor>=questions.length){
+  const correct=questions.filter((q,index)=>answers[index]===q.answer).length;
+  $('coach-quiz').innerHTML='<div class="coach-finish"><h3>专属练习完成</h3><p>本组共 '+questions.length+' 题，答对 '+correct+' 题。</p><button id="coach-done">完成</button></div>';
+  $('coach-done').onclick=()=>$('coach-dialog').close();
+  return;
+ }
+ const q=questions[cursor],chosen=answers[cursor],last=cursor===questions.length-1;
+ $('coach-quiz').innerHTML='<p class="coach-note">第 '+(cursor+1)+' / '+questions.length+' 题 · 针对 '+esc(q.target||'易混知识')+'</p><h3>'+esc(q.title)+'</h3>'+q.options.map((o,n)=>'<button class="coach-option '+(chosen!==undefined?(n===q.answer?'right':n===chosen?'wrong':''):'')+'" data-coach-option="'+n+'" '+(chosen!==undefined?'disabled':'')+'>'+String.fromCharCode(65+n)+'. '+esc(o.text)+(chosen!==undefined?'<small>'+esc(o.exp)+'</small>':'')+'</button>').join('')+(chosen!==undefined?'<details><summary>对应的原错题</summary><p>'+esc(q.source)+'</p></details>':'')+'<div class="coach-controls"><button id="coach-prev" '+(cursor?'':'disabled')+'>上一题</button><button id="coach-next" '+(chosen===undefined?'disabled':'')+'>'+(last?'查看结果':'下一题')+'</button></div>';
+ $('coach-quiz').querySelectorAll('[data-coach-option]').forEach(button=>{
+  button.onclick=()=>{
+   answers[cursor]=Number(button.dataset.coachOption);
+   coachSave();
+   coachDraw();
+  };
+ });
+ $('coach-prev').onclick=()=>{practice.cursor--;coachSave();coachDraw();};
+ $('coach-next').onclick=()=>{practice.cursor++;coachSave();coachDraw();};
+}
+$('coach-close').onclick=()=>$('coach-dialog').close();
+$('coach-dialog').addEventListener('close',coachReport);
+coachReport();
 const eraThemes={pre:['青铜华章','文明初曙 · 礼乐之邦','#315e53','#e8efe5','鼎'],qinhan:['秦汉雄风','一统山河 · 丝路初开','#765342','#f2e9da','汉'],sg:['魏晋风骨','群雄逐鹿 · 南北交融','#51617c','#e7edf3','竹'],suitang:['大唐盛世','长安气象 · 万邦来朝','#a44032','#f8e6cf','唐'],songyuan:['宋韵元风','市井繁华 · 山水清音','#426a70','#e5eeea','宋'],mingqing:['紫禁春秋','宫阙重重 · 海疆万里','#864646','#f0e1d8','阙'],wanqing:['风云晚清','山河激荡 · 开眼看世界','#796044','#eee8db','志'],min:['觉醒年代','求索救亡 · 革命征程','#8c4a43','#f0e5df','新'],xin:['山河新篇','百业新生 · 改革开放','#3d6b76','#e0eef1','兴']};
 Object.assign(eraThemes,{person:['群星映史','重要人物 · 群星映史','#715d49','#eee8dc','人'],border:['山河经纬','边疆管辖 · 山河经纬','#446771','#e4edef','疆'],system:['革故鼎新','制度改革 · 革故鼎新','#66715b','#e9eddf','制'],war:['烽火与和约','战争与条约 · 烽火与和约','#7d5d53','#eee5df','约'],idea:['文脉千秋','思想文化 · 文脉千秋','#547572','#e6efeb','文']});
 const eraBanner=document.createElement('section');eraBanner.id='era-banner';eraBanner.setAttribute('aria-hidden','true');document.body.prepend(eraBanner);
@@ -10267,7 +10295,7 @@ return {
     if (!Array.isArray(attempts) || attempts.length > 100) return reply({ error: '作答记录格式不正确。' }, 400);
     const valid = attempts.filter(a => a && bank.has(a.id) && usableQuestion(bank.get(a.id)) &&
       bank.get(a.id).opts.some(o => o.label === a.chosen));
-    const wrong = valid.filter(a => bank.get(a.id).ans !== a.chosen).slice(-20);
+    const wrong = valid.filter(a => bank.get(a.id).ans !== a.chosen);
     if (!wrong.length) return reply({ error: '当前没有可分析的错题。' }, 400);
 
     const byTitle = new Map();
@@ -10285,8 +10313,11 @@ return {
       });
     }
 
-    const priority = [...byTitle.values()].sort((a, b) => b.count - a.count).slice(0, 3);
-    const focus = priority.map(({ q, picked, correct, count }) => ({
+    // Cover more distinct mistakes as the sample grows, while keeping the set
+    // shorter than a replay of the whole wrong-question book.
+    const targetSources = Math.ceil(2 * Math.sqrt(byTitle.size));
+    const priority = [...byTitle.values()].sort((a, b) => b.count - a.count).slice(0, targetSources);
+    const focus = priority.slice(0, 3).map(({ q, picked, correct, count }) => ({
       title: q.title,
       confusion: `此题近期答错 ${count} 次，最近一次选了「${picked.text}」。${picked.exp}`,
       review: `正确答案是「${correct.text}」。${correct.exp}`
@@ -10300,14 +10331,14 @@ return {
     for (const source of priority) add(source.q, source);
     const groups = priority.map(source => candidatesFor(source, used));
     let picks = [];
-    if (env.AI && groups.some(group => group.length > 1)) {
+    if (env.AI && groups.slice(0, 3).some(group => group.length > 1)) {
       try {
         const result = await env.AI.run(model, {
           max_tokens: 100,
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: '为每条错题选最能巩固同一考点的候选题。仅返回 JSON {"picks":[1,0,2]}。数组按输入顺序，每个数字表示该组候选题序号（从 1 开始），没有合适题填 0。' },
-            { role: 'user', content: JSON.stringify(priority.map(({ q, picked, correct }, i) => ({
+            { role: 'user', content: JSON.stringify(priority.slice(0, 3).map(({ q, picked, correct }, i) => ({
               question: q.title, selected: picked.text, correct: correct.text,
               candidates: groups[i].map(item => item.title)
             }))) }
@@ -10321,10 +10352,12 @@ return {
     }
     for (const [i, candidates] of groups.entries()) {
       const preferred = Number.isInteger(picks[i]) ? candidates[picks[i] - 1] : undefined;
-      const q = preferred && !used.has(preferred.title) ? preferred : candidates.find(item => !used.has(item.title));
-      if (!q) continue;
-      used.add(q.title);
-      add(q, priority[i]);
+      const ordered = preferred ? [preferred, ...candidates.filter(item => item !== preferred)] : candidates;
+      const extraCount = Math.min(3, priority[i].count);
+      for (const q of ordered.filter(item => !used.has(item.title)).slice(0, extraCount)) {
+        used.add(q.title);
+        add(q, priority[i]);
+      }
     }
     return reply({
       id: crypto.randomUUID(), created: Date.now(), focus, questions, mode: 'bank', version: 'coaching-v4',
@@ -10345,7 +10378,7 @@ async function fetchHistoryPractice(path, options) {
   const data = await result.json();
   if (result.ok) {
     data.local = true;
-    data.overview = '本机题库练习。按近期错题整理，请先看解析，再做巩固题。';
+    data.overview = '优先练近期答错次数多的题。错题涉及的考点越多，本组通常越长。';
   }
   return { ok: result.ok, json: async () => data };
 }
